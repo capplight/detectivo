@@ -1,0 +1,35 @@
+{
+  "name": "detective",
+  "version": "1.0.0",
+  "description": "Многодневная детективная игра для группового чата Telegram: 4–6 друзей около недели расследуют выдуманное дело. Улики приходят понемногу, у каждого своя роль, а один из игроков тайно причастен.",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "check-case": "node scripts/check-case.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/capplight/detectivo.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/capplight/detectivo/issues"
+  },
+  "homepage": "https://github.com/capplight/detectivo#readme",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.22.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.18"
+  }
+}
