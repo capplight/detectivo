@@ -499,7 +499,8 @@ export function orderRequest(g0: Game, b: CaseBundle, input: OrderInput): Result
   if (!req) throw new GameError('no_request');
   const seats = seatsOf(g, b);
   const reqSeat = seatForRequest(req, seats);
-  if (!reqSeat || reqSeat !== p.seat) throw new GameError('not_your_request');
+  const actingInvestigator = reqSeat === 'investigator' && investigatorId(g, input.now) === p.userId;
+  if (!reqSeat || (reqSeat !== p.seat && !actingInvestigator)) throw new GameError('not_your_request');
   if (!conditionMet(g, req)) throw new GameError('request_locked');
   const isAuth = req.gives === 'auth_verdict';
   // выбор
@@ -535,7 +536,7 @@ export function orderRequest(g0: Game, b: CaseBundle, input: OrderInput): Result
     id: nextId(g, 'O'),
     requestId: req.id,
     by: p.userId,
-    seat: p.seat!,
+    seat: reqSeat,
     day: g.day,
     dueDay,
     status: needsSanction ? 'awaiting_sanction' : 'pending',

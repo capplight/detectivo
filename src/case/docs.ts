@@ -10,7 +10,7 @@ export function documentBody(md: string): string {
   return lines.slice(sep + 1).join('\n').trim();
 }
 
-const VARIANT_RE = /^(?:#+\s*)?\**\s*Вариант\s+([A-Za-zА-Яа-я])\b/u;
+const VARIANT_RE = /^(?:#+\s*)?\**\s*Вариант\s+([A-Za-zА-Яа-яЁё])(?!\p{L})/u;
 
 /**
  * Оставляет общий текст и один вариант. Варианты размечены строками «## Вариант А …»
@@ -29,7 +29,7 @@ export function pickVariant(body: string, letter: string): string {
   const want = letter.toUpperCase();
   let chosen = sections.find((s) => s.letter === want);
   if (chosen) {
-    const ref = chosen.lines.join('\n').match(/вариант[еа]?\s+([A-Za-zА-Яа-я])\b/iu);
+    const ref = chosen.lines.join('\n').match(/вариант[еа]?\s+([A-Za-zА-Яа-яЁё])(?!\p{L})/iu);
     if (ref && chosen.lines.join('\n').length < 200) {
       const other = sections.find((s) => s.letter === ref[1].toUpperCase());
       if (other) chosen = other;

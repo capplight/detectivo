@@ -1,0 +1,334 @@
+# Учебное дело для тестов движка. Всё выдумано и не связано ни с каким реальным делом.
+# Разгадка — в solution.yaml рядом.
+meta:
+  id: sample-001
+  title: "Северный мыс"
+  version: 1
+  players: [4, 5, 6]
+  sixth_role: analyst
+  case_calendar: {day1: "11.09.2031"}
+  inspired_by: "Учебный пример: журнал наблюдений как эталон времени."
+  content_notes: "Смерть человека, протоколы осмотра. Без подробностей."
+  mole_probability: 0.8
+
+glossary:
+  people: ["Аркадий Крылов", "Пётр Лунёв", "Ирина Воронцова", "Олег Седых"]
+  places: ["метеостанция Северный мыс", "радиорубка", "склад", "причал", "метеобудка", "маяк"]
+  dates: ["10.09.2031", "11.09.2031", "ночь 10.09"]
+  times: ["21:30", "22:10", "22:40", "23:05", "23:20", "06:30"]
+  objects: ["катер Буревестник", "журнал наблюдений", "кружка", "ключ от склада", "рация"]
+
+characters:
+  - id: P1
+    name: "Пётр Лунёв"
+    photo: img/p1.jpg
+    public_role: "радист станции"
+    from_day: 1
+    persona: "Резкий, говорит коротко, злится, когда его перебивают. Был в ссоре с начальником."
+    knows:
+      - {id: F101, text: "В 21:30 Пётр Лунёв принял сводку и записал её в журнал радиосвязи.", from_day: 1}
+      - {id: F102, text: "Аркадий Крылов в тот вечер ругал всех за опоздание отчётов.", from_day: 1}
+      - {id: F103, text: "Ссора с Аркадием Крыловым была из-за графика вахт.", from_day: 3, only_if_asked_about: [ссора, крик]}
+      - {id: F104, text: "В 22:10 Пётр Лунёв видел свет в метеобудке.", from_day: 1, locked: true}
+    lies:
+      - {id: L101, text: "Всю ночь 10.09 был в радиорубке и никуда не выходил.", until: A1}
+    avoid:
+      - {topic: "деньги", reply: "Деньги станции — не моё дело. Спросите бухгалтерию."}
+    reacts_to_theories:
+      - {theory: "версия: Лунёв — виновен", reaction: "Ищите лучше. Я работал."}
+      - {theory: "версия: Воронцова — виновна", reaction: "Не знаю. Она тихая."}
+      - {theory: "версия: Седых — виновен", reaction: "Капитан? Он почти не сходил с катера."}
+    confessions:
+      - id: A1
+        trigger: {shown: [E07], min_day: 4}
+        text: "Ладно. Я выходил к складу около 22:10, хотел забрать свою рацию. Видел свет в метеобудке. Дальше не пошёл."
+        unlocks: [F104]
+    stonewall: "Я всё сказал."
+    stonewall_after: 3
+    psych_notes:
+      - {topic: ссора, note: "повышает голос"}
+
+  - id: P2
+    name: "Ирина Воронцова"
+    photo: img/p2.jpg
+    public_role: "метеоролог"
+    from_day: 1
+    persona: "Спокойная, точная в цифрах, отвечает вежливо и длинно, избегает взгляда."
+    knows:
+      - {id: F201, text: "Журнал наблюдений Ирина Воронцова ведёт каждые три часа.", from_day: 1}
+      - {id: F202, text: "Аркадий Крылов пил чай из своей кружки по вечерам.", from_day: 1}
+      - {id: F203, text: "Катер Буревестник стоял у причала до утра 11.09.2031.", from_day: 2}
+      - {id: F204, text: "Запись в журнале наблюдений за 23:05 сделана позже.", from_day: 1, locked: true}
+      - {id: F205, text: "Ирина Воронцова приносила чай в радиорубку в 22:40.", from_day: 1, locked: true}
+    lies:
+      - {id: L201, text: "Все записи в журнале наблюдений сделаны вовремя.", until: A2a}
+      - {id: L202, text: "После 22:10 из метеобудки не выходила.", until: A2}
+    avoid:
+      - {topic: "отчёты", reply: "Отчёты сдавал начальник. Я только наблюдаю."}
+    reacts_to_theories:
+      - {theory: "версия: Лунёв — виновен", reaction: "Не мне судить."}
+      - {theory: "версия: Воронцова — виновна", reaction: "Не мне судить."}
+      - {theory: "версия: Седых — виновен", reaction: "Не мне судить."}
+    confessions:
+      - id: A2a
+        partial: true
+        trigger: {shown_any: [E08, E09], min_day: 4}
+        text: "Запись за 23:05 я внесла позже. Я забыла снять показания. Это всё."
+        unlocks: [F204]
+      - id: A2
+        trigger:
+          any_of:
+            - {shown_all: [E11, E12], min_day: 5}
+            - {shown: [E10], min_day: 6}
+        text: "Он узнал, что я подправляла наблюдения за весь сезон.\n\nВ 22:40 я принесла ему чай. Остальное вы знаете."
+        unlocks: [F205, R4]
+        split_into_messages: 2
+    stonewall: "Мне больше нечего добавить."
+    psych_notes:
+      - {topic: журнал, note: "отвечает слишком подробно"}
+
+  - id: P3
+    name: "Олег Седых"
+    photo: img/p3.jpg
+    public_role: "капитан катера снабжения"
+    from_day: 2
+    persona: "Грубоватый, усталый, торопится в рейс, говорит о погоде."
+    knows:
+      - {id: F301, text: "Катер Буревестник пришёл к причалу 10.09.2031 вечером.", from_day: 2}
+      - {id: F302, text: "Олег Седых разгружал ящики у склада до 21:30.", from_day: 2}
+      - {id: F303, text: "Аркадий Крылов обещал Олегу Седых подписать накладные утром.", from_day: 2, only_if_asked_about: [накладные, груз]}
+      - {id: F304, text: "В 23:20 Олег Седых видел, как Ирина Воронцова шла от радиорубки.", from_day: 2, locked: true}
+    lies:
+      - {id: L301, text: "Ночью спал на катере Буревестник и ничего не видел.", until: A3}
+    avoid:
+      - {topic: "топливо", reply: "Топливо по накладным. Всё сдано."}
+    reacts_to_theories:
+      - {theory: "версия: Лунёв — виновен", reaction: "Не знаю, я на катере был."}
+      - {theory: "версия: Воронцова — виновна", reaction: "Не знаю, я на катере был."}
+      - {theory: "версия: Седых — виновен", reaction: "Не знаю, я на катере был."}
+    confessions:
+      - id: A3
+        trigger:
+          any_of:
+            - {shown: [E06], min_day: 3}
+            - {shown_verdict: X2}
+        text: "Хорошо, не спал. В 23:20 видел, как Ирина Воронцова шла от радиорубки к метеобудке."
+        unlocks: [F304, R8]
+    stonewall: "Всё, мне в рейс."
+
+evidence:
+  - id: E01
+    title: "Сообщение о происшествии"
+    kind: документ
+    owner_role: investigator
+    file: docs/E01.md
+    text: "В 06:30 радист сообщил о смерти начальника станции."
+    release:
+      - {day: 1, to: group, version: full}
+  - id: E02
+    title: "Протокол осмотра радиорубки"
+    kind: протокол
+    owner_role: investigator
+    file: docs/E02.md
+    text: "Осмотр радиорубки: кружка на столе, дверь склада открыта."
+    release:
+      - {day: 1, to: investigator, version: full}
+      - {day: 1, to: forensic, version: fragment, part: "раздел о следах"}
+      - {day: 1, to: forensic_med, version: fragment, part: "раздел о положении"}
+  - id: E03
+    title: "Предварительное заключение"
+    kind: заключение
+    owner_role: forensic_med
+    file: docs/E03.md
+    text: "Смерть наступила вечером 10.09, точнее после исследования."
+    release:
+      - {day: 1, to: forensic_med, version: full}
+      - {day: 1, to: investigator, version: fragment, part: "вывод"}
+  - id: E04
+    title: "Список людей на станции"
+    kind: документ
+    owner_role: investigator
+    file: docs/E04.md
+    text: "На станции ночью были трое и экипаж катера."
+    release:
+      - {day: 2, to: group, version: full}
+  - id: E05
+    title: "Журнал радиосвязи"
+    kind: документ
+    owner_role: analyst
+    file: docs/E05.md
+    text: "Сводки за вечер 10.09."
+    release:
+      - {day: 2, to: analyst, version: full}
+      - {day: 2, to: operative, version: fragment, part: "последняя сводка"}
+  - id: E06
+    title: "Показания о ссоре"
+    kind: показание
+    owner_role: operative
+    file: docs/E06.md
+    text: "Радист ругался с начальником в 21:30."
+    release:
+      - {day: 3, to: group, version: full}
+  - id: E07
+    title: "Экспертиза следов у склада"
+    kind: заключение
+    owner_role: forensic
+    file: docs/E07.md
+    text: "Следы обуви у склада не принадлежат радисту."
+    or_by_request: R1
+    release:
+      - {day: 4, to: forensic, version: full}
+      - {day: 4, to: forensic_med, version: fragment, part: "вывод"}
+      - {day: 4, to: investigator, version: fragment, part: "вывод", only_players: 4}
+  - id: E08
+    title: "Метеожурнал за ночь"
+    kind: документ
+    owner_role: forensic_med
+    file: docs/E08.md
+    text: "Запись за 23:05 сделана другой ручкой."
+    or_by_request: R7
+    release:
+      - {day: 4, to: group, version: full}
+  - id: E09
+    title: "Выписка по счёту станции"
+    kind: документ
+    owner_role: analyst
+    file: docs/E09.md
+    text: "Премии за точность наблюдений получала метеоролог."
+    release:
+      - {day: 5, to: group, version: full}
+  - id: E10
+    title: "Показания вахтенного катера"
+    kind: показание
+    owner_role: operative
+    file: docs/E10.md
+    text: "Вахтенный видел женщину у радиорубки около 23:00."
+    or_by_request: R8
+    release:
+      - {day: 6, to: group, version: full}
+  - id: E11
+    title: "Обыск в метеобудке"
+    kind: протокол
+    owner_role: investigator
+    file: docs/E11.md
+    text: "Найдена упаковка снотворного."
+    sensitive: true
+    release:
+      - {on_request: R2, to: investigator, version: full}
+      - {on_request: R2, to: forensic, version: fragment, part: "опись"}
+  - id: E12
+    title: "Сравнение образцов с кружки"
+    kind: заключение
+    owner_role: forensic
+    file: docs/E12.md
+    text: "Текст зависит от выбранных лиц."
+    dynamic: true
+    release:
+      - {on_request: R3, to: forensic, version: full}
+      - {on_request: R3, to: forensic_med, version: fragment, part: "выводы"}
+      - {on_request: R3, to: investigator, version: fragment, part: "выводы", only_players: 4}
+  - id: E13
+    title: "Справка служебной проверки"
+    kind: документ
+    owner_role: investigator
+    file: docs/E13.md
+    text: "Две версии: вмешательство было или нет."
+    dynamic: true
+    release:
+      - {on_request: R4, to: investigator, version: full}
+      - {on_request: R4, to: group, version: fragment, part: "вывод"}
+  - id: E14
+    title: "Детализация звонков Лунёва"
+    kind: документ
+    owner_role: analyst
+    file: docs/E14.md
+    text: "Звонков ночью не было."
+    release:
+      - {on_request: R6, option: P1, to: analyst, version: full}
+      - {on_request: R6, option: P1, to: investigator, version: fragment, part: "итог"}
+  - id: E15
+    title: "Детализация звонков Воронцовой"
+    kind: документ
+    owner_role: analyst
+    file: docs/E15.md
+    text: "Исходящий в 22:45 на материк."
+    release:
+      - {on_request: R6, option: P2, to: analyst, version: full}
+      - {on_request: R6, option: P2, to: investigator, version: fragment, part: "итог"}
+
+requests:
+  - {id: R1, title: "Экспертиза следов у склада", role: forensic, kind: expertise, available_if: {found: [E02], min_day: 2}, delay_days: 1, gives: E07}
+  - {id: R2, title: "Обыск в метеобудке", role: investigator, kind: search, needs_sanction: true, available_if: {found: [E06], min_day: 4}, delay_days: 0, gives: E11}
+  - id: R3
+    title: "Сравнение образцов с кружки"
+    role: forensic
+    kind: expertise
+    available_if: {min_day: 2}
+    delay_days: 1
+    earliest_result_day: 5
+    gives: E12
+    options: {choose_up_to: 2, targets: [P1, P2, P3]}
+  - {id: R4, title: "Служебная проверка", role: investigator, kind: document, cost: 2, available_if: {min_day: 5}, delay_days: 0, gives: E13}
+  - {id: R5, title: "Проверка подлинности документа", role: forensic, kind: expertise, special: true, available_if: {min_day: 1}, delay_days: 1, gives: auth_verdict, default_result: "Признаков подделки не выявлено."}
+  - id: R6
+    title: "Детализация звонков (выбор лица)"
+    role: analyst
+    kind: document
+    available_if: {found_any: [E04, E05], min_day: 3}
+    delay_days: 2
+    gives: "по выбору"
+    options:
+      - {target: P1, gives: E14}
+      - {target: P2, gives: E15}
+  - {id: R7, title: "Уточнить время по метеожурналу", role: forensic_med, kind: expertise, special: true, available_if: {min_day: 3}, delay_days: 1, gives: E08}
+  - {id: R8, title: "Опрос вахтенного катера", role: operative, kind: document, available_if: {confession: A3}, delay_days: 0, gives: E10}
+
+mole:
+  fakes:
+    - {id: X1, title: "Рапорт о ночном обходе", looks_like_role: investigator, available_to: [investigator], file: docs/X1.md, text: "Радист у склада в 23:00.", flaw: "Бланк нового образца, введён позже.", detected_by: R5, auth_verdict: "Бланк не соответствует дате. Документ поддельный."}
+    - {id: X2, title: "Записка капитану", looks_like_role: any, delivered_as: "найдено на причале", file: docs/X2.md, text: "Записка с угрозой капитану.", flaw: "Дата позже обнаружения.", detected_by: R5, auth_verdict: "Документ составлен после 11.09.2031. Поддельный."}
+    - {id: X3, title: "Акт о травме радиста", looks_like_role: forensic_med, available_to: [forensic_med], file: docs/X3.md, text: "Ссадины у радиста.", flaw: "Нет в журнале.", detected_by: R5, auth_verdict: "Акта нет в журнале. Поддельный."}
+    - {id: X4, title: "Анонимное сообщение", looks_like_role: any, delivered_as: "поступило по рации", file: docs/X4.md, text: "Радиста видели с ключом от склада.", flaw: "Время раньше происшествия.", detected_by: R5, auth_verdict: "Время сообщения не сходится. Поддельный."}
+  delay_targets: [R1, R3, R7]
+  delay_shifts_release: true
+  call_to_boss:
+    effect: {destroy: E11, if_not_found: true}
+    text: "Поступило сообщение: метеобудку ночью вскрыли и прибрали."
+  internal_audit_text:
+    with_mole: "Установлено вмешательство в дни: {{дни}}."
+    without_mole: "Нарушений не установлено."
+
+daily:
+  - {day: 1, group_text: "Поступило сообщение о смерти начальника станции. Группа выезжает.", voice_intro: audio/d1.mp3, hook: "Кто был ночью у склада?"}
+  - {day: 2, group_text: "Получен список людей на станции.", hook: "Журнал радиосвязи обрывается в 22:10."}
+  - {day: 3, group_text: "Опрошены свидетели ссоры.", hook: "Кто выходил из радиорубки?"}
+  - {day: 4, group_text: "Поступили первые экспертизы.", hook: "Одна запись в журнале выбивается."}
+  - {day: 5, group_text: "Рапорт ждут сегодня.", hook: "Рапорт сдан. Закрыто {{N}} из 5."}
+  - {day: 6, group_text: "Последние материалы.", hook: "Завтра обвинение."}
+  - {day: 7, group_text: "Время подать обвинение."}
+
+hints:
+  who: ["Посмотрите, кто вёл записи этой ночью.", "Запись за 23:05 сделана позже.", "Сравните образцы с кружки с метеорологом."]
+  how: ["Что было в кружке?", "Обыск в метеобудке.", "Снотворное в чае."]
+  when: ["Метеожурнал — эталон времени.", "После 22:40.", "Между 22:40 и 23:20."]
+  why: ["Посмотрите на премии.", "Премии за точность.", "Начальник узнал о подправленных данных."]
+  mole: ["Проверьте подлинность новых бумаг.", "Служебная проверка покажет дни.", "Сверьте бланки с датами."]
+
+five_player_layout:
+  E05: [{to: operative, version: full}, {to: investigator, version: fragment}]
+  E14: [{to: operative, version: full}, {to: investigator, version: fragment}]
+  E15: [{to: operative, version: full}, {to: investigator, version: fragment}]
+
+report_options:
+  methods:
+    - {id: M1, text: "Несчастный случай"}
+    - {id: M2, text: "Снотворное в чае"}
+    - {id: M3, text: "Удар"}
+  motives:
+    - {id: W1, text: "Скрыть подправленные наблюдения"}
+    - {id: W2, text: "Ссора из-за графика"}
+    - {id: W3, text: "Деньги за топливо"}
+  windows:
+    - {id: T1, text: "21:00–22:00"}
+    - {id: T2, text: "22:40–23:20"}
+    - {id: T3, text: "00:00–01:00"}
