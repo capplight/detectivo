@@ -97,7 +97,8 @@ test('проверка 8: с флагом картинок отсутствую�
 test('раскладка: слияние экспертов на 4, раскладка аналитика на 5', () => {
   const b = sample();
   assert.deepEqual(seatsFor(4, b.pub), ['investigator', 'expert', 'operative', 'analyst']);
-  assert.deepEqual(seatsFor(5, b.pub), ['investigator', 'forensic_med', 'forensic', 'operative']);
+  assert.deepEqual(seatsFor(5, b.pub), ['investigator', 'forensic_med', 'forensic', 'operative', 'profiler']);
+  assert.deepEqual(seatsFor(6, b.pub), ['investigator', 'forensic_med', 'forensic', 'operative', 'analyst', 'profiler']);
   const e07 = b.index.evidence.get('E07')!;
   assert.deepEqual(recipientsOf(e07, 4, b.pub).map((r) => `${r.to}:${r.version}`).sort(), ['expert:full', 'investigator:fragment']);
   assert.deepEqual(recipientsOf(e07, 6, b.pub).map((r) => r.to).sort(), ['forensic', 'forensic_med']);

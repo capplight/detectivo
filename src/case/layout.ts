@@ -5,12 +5,25 @@ import type { CaseRole, Evidence, PublicCase, Release, CaseRequest } from './sch
 export type Seat = 'investigator' | 'forensic_med' | 'forensic' | 'operative' | 'analyst' | 'profiler' | 'expert';
 export type Target = Seat | 'group';
 
+/**
+ * Места при данном числе игроков. Раскладка материалов в сценарии рассчитана на 4 места при 4 игроках
+ * (эксперты слиты), 4 места при 5 (без аналитика) и 5 мест при 6. Лишнему игроку достаётся место
+ * психолога-профайлера: общие материалы и заметки о поведении на допросах (см. ЯДРО.md).
+ */
 export function seatsFor(players: number, pub: PublicCase): Seat[] {
   const sixth = pub.meta.sixth_role;
-  if (players === 4) return ['investigator', 'expert', 'operative', sixth];
-  if (players === 5) return ['investigator', 'forensic_med', 'forensic', 'operative'];
-  if (players === 6) return ['investigator', 'forensic_med', 'forensic', 'operative', sixth];
-  throw new Error(`Число игроков ${players} не поддерживается (нужно 4–6)`);
+  let base: Seat[];
+  if (players === 4) base = ['investigator', 'expert', 'operative', sixth];
+  else if (players === 5) base = ['investigator', 'forensic_med', 'forensic', 'operative'];
+  else if (players === 6) base = ['investigator', 'forensic_med', 'forensic', 'operative', sixth];
+  else throw new Error(`Число игроков ${players} не поддерживается (нужно 4–6)`);
+  for (const extra of ['profiler', 'analyst'] as const) if (base.length < players && !base.includes(extra)) base.push(extra);
+  return base;
+}
+
+/** Места, которым сценарий выдаёт документы (профайлер получает только общие материалы). */
+export function materialSeats(seats: readonly Seat[], pub: PublicCase): Seat[] {
+  return seats.filter((s) => s !== 'profiler' || pub.meta.sixth_role === 'profiler');
 }
 
 /** Какое место получает материалы роли сценария. null — некому (например, профайлера нет). */

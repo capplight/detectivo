@@ -83,9 +83,13 @@ export function investigatorId(g: Game, now: number): string | null {
   const act = activePlayers(g).sort((a, b) => b.lastSeenAt - a.lastSeenAt);
   return act[0]?.userId ?? inv?.userId ?? null;
 }
+/** Следователь (вернувшийся сразу получает права обратно) или его временный заместитель. */
+export function isInvestigator(g: Game, userId: string, now: number): boolean {
+  return holder(g, 'investigator')?.userId === userId || investigatorId(g, now) === userId;
+}
 function requireInvestigator(g: Game, userId: string, now: number): void {
   activePlayer(g, userId);
-  if (investigatorId(g, now) !== userId) throw new GameError('investigator_only');
+  if (!isInvestigator(g, userId, now)) throw new GameError('investigator_only');
 }
 
 export function dayAt(g: Game, now: number): number {
@@ -499,7 +503,7 @@ export function orderRequest(g0: Game, b: CaseBundle, input: OrderInput): Result
   if (!req) throw new GameError('no_request');
   const seats = seatsOf(g, b);
   const reqSeat = seatForRequest(req, seats);
-  const actingInvestigator = reqSeat === 'investigator' && investigatorId(g, input.now) === p.userId;
+  const actingInvestigator = reqSeat === 'investigator' && isInvestigator(g, p.userId, input.now);
   if (!reqSeat || (reqSeat !== p.seat && !actingInvestigator)) throw new GameError('not_your_request');
   if (!conditionMet(g, req)) throw new GameError('request_locked');
   const isAuth = req.gives === 'auth_verdict';
@@ -528,7 +532,7 @@ export function orderRequest(g0: Game, b: CaseBundle, input: OrderInput): Result
     freeKind = 'doc';
   }
   if (freeKind) cost = 0;
-  const needsSanction = !!req.needs_sanction && investigatorId(g, input.now) !== p.userId;
+  const needsSanction = !!req.needs_sanction && !isInvestigator(g, p.userId, input.now);
   if (!needsSanction && g.tokens < cost) throw new GameError('no_tokens');
   let dueDay = g.day + req.delay_days;
   if (req.earliest_result_day) dueDay = Math.max(dueDay, req.earliest_result_day);
@@ -863,8 +867,9 @@ export function addTheory(g0: Game, input: { userId: string; text: string; now: 
 
 export function availableFakes(g: Game, b: CaseBundle, seat: Seat): string[] {
   const roles = rolesOfSeat(seat, seatsOf(g, b));
+  // общие фальшивки (looks_like_role: any) доступны любому месту, включая профайлера
   return b.pub.mole.fakes
-    .filter((f) => (f.available_to ?? (f.looks_like_role === 'any' ? roles : [f.looks_like_role])).some((r) => roles.includes(r)))
+    .filter((f) => f.looks_like_role === 'any' || (f.available_to ?? [f.looks_like_role]).some((r) => roles.includes(r)))
     .map((f) => f.id);
 }
 

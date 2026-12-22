@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CaseBundle } from './load.ts';
 import { QUESTIONS, type Question, type Trigger } from './schema.ts';
-import { recipientsOf, seatsFor, evidenceGivenBy, rolesOfSeat } from './layout.ts';
+import { recipientsOf, seatsFor, evidenceGivenBy, rolesOfSeat, materialSeats } from './layout.ts';
 import { Vocabulary } from './morph.ts';
 import { buildPrompt, COMMON_CAPITALIZED } from '../interrogate/prompt.ts';
 
@@ -251,7 +251,7 @@ function c6(b: CaseBundle): CheckResult {
     const seats = seatsFor(n, b.pub);
     for (const s of seats) {
       const roles = rolesOfSeat(s, seats);
-      const cnt = b.pub.mole.fakes.filter((f) => (f.available_to ?? (f.looks_like_role === 'any' ? roles : [f.looks_like_role])).some((r) => roles.includes(r))).length;
+      const cnt = b.pub.mole.fakes.filter((f) => f.looks_like_role === 'any' || (f.available_to ?? [f.looks_like_role]).some((r) => roles.includes(r))).length;
       if (cnt < 2) bad.push(`${s}@${n}: фальшивок ${cnt}`);
       perSeat.push(`${s}@${n}=${cnt}`);
     }
@@ -261,7 +261,7 @@ function c6(b: CaseBundle): CheckResult {
 
 /** Сколько плановых материалов получает каждое место в каждый день (с общими). */
 export function dailyLoad(b: CaseBundle, players: number): Record<string, number[]> {
-  const seats = seatsFor(players, b.pub);
+  const seats = materialSeats(seatsFor(players, b.pub), b.pub);
   const lastDay = b.pub.meta.days - 1;
   const out: Record<string, number[]> = Object.fromEntries(seats.map((s) => [s, Array(lastDay).fill(0)]));
   for (const e of b.pub.evidence) {
