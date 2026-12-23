@@ -8,6 +8,14 @@ import { RedisStore } from '../src/store/redis.ts';
 import type { BoardAssets } from '../src/tg/board.ts';
 
 let bot: Promise<Bot> | null = null;
+
+/** Последние строки журнала (для диагностического режима вебхука). */
+export const recentLogs: string[] = [];
+export function log(m: string): void {
+  recentLogs.push(m);
+  if (recentLogs.length > 50) recentLogs.shift();
+  console.error(m);
+}
 let assets: BoardAssets | null = null;
 
 function asset(name: string): Uint8Array {
@@ -47,7 +55,7 @@ export function getBot(): Promise<Bot> {
       defaultCaseId: process.env.DEFAULT_CASE_ID || undefined,
       boardAssets: loadAssets,
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
-      log: (m) => console.error(m),
+      log,
     });
   })();
   bot.catch(() => {

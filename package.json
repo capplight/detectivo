@@ -8,7 +8,7 @@
     "check-case": "node scripts/check-case.ts",
     "upload-case": "node --env-file-if-exists=.env.production.local scripts/upload-case.ts",
     "build": "node scripts/build.ts",
-    "set-webhook": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.production.local scripts/set-webhook.ts"
+    "set-webhook": "node --env-file-if-exists=.env.local scripts/set-webhook.ts"
   },
   "repository": {
     "type": "git",

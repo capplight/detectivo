@@ -141,6 +141,7 @@ export class Bot {
 
   // ───────────── вход ─────────────
   async handle(u: TgUpdate): Promise<void> {
+    this.d.log?.(`update ${u.update_id}: ${u.message ? `message ${u.message.chat.type} ${u.message.text?.split(' ')[0] ?? '-'}` : u.callback_query ? 'callback' : u.poll_answer ? 'poll' : 'other'}`);
     try {
       if (u.message?.text) await this.onMessage(u.message);
       else if (u.callback_query) await this.onCallback(u.callback_query);

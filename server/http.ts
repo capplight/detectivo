@@ -37,6 +37,8 @@ export interface WebhookOptions {
   handle: (update: unknown) => Promise<void>;
   waitUntil?: (p: Promise<unknown>) => void;
   log?: (m: string) => void;
+  /** забрать накопленные строки журнала (диагностика) */
+  drainLogs?: () => string[];
 }
 
 /** Вебхук Telegram: секрет в заголовке, быстрый 200, обработка в фоне. */
@@ -50,6 +52,20 @@ export function webhookHandler(opts: WebhookOptions) {
       update = JSON.parse(await readBody(req));
     } catch {
       return reply(res, 400);
+    }
+    // Диагностика: с верным секретом и заголовком x-detective-debug: 1 обработка идёт синхронно,
+    // а в ответе — строки журнала без адресов и длинных ключей.
+    if (req.headers['x-detective-debug'] === '1') {
+      opts.drainLogs?.();
+      const lines: string[] = [];
+      try {
+        await opts.handle(update);
+      } catch (e) {
+        lines.push(`throw: ${(e as Error).message}`);
+      }
+      lines.unshift(...(opts.drainLogs?.() ?? []));
+      const clean = lines.map((l) => l.replace(/https?:\/\/\S+/g, '<url>').replace(/[A-Za-z0-9:_-]{30,}/g, '<…>').slice(0, 300));
+      return reply(res, 200, `sync; waitUntil=${platformWaitUntil() ? 'yes' : 'no'}\n${clean.join('\n')}`);
     }
     const job = opts.handle(update).catch((e) => opts.log?.(`update: ${(e as Error).message}`));
     const wu = opts.waitUntil ?? platformWaitUntil();
