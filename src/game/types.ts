@@ -11,6 +11,8 @@ export interface Player {
   userId: string;
   name: string;
   seat: Seat | null;
+  /** одиночный режим: все места партии у одного игрока (seat — следователь) */
+  seats?: Seat[];
   status: PlayerStatus;
   /** когда нажал «Понятно, вступаю» */
   consentAt: number;
@@ -136,6 +138,8 @@ export interface Game {
   days: number;
   players: Player[];
   moleUserId: string | null;
+  /** одиночный режим: один игрок, все роли, без крота */
+  solo?: boolean;
   deliveries: Delivery[];
   held: HeldDelivery[];
   /** найденные группой материалы: id улик, фальшивок и verdict:<id> */

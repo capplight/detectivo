@@ -229,7 +229,7 @@ function finish(
   const r = recordAnswer(g0, { userId: input.userId, charId: input.charId, question, answer, source, facts, topic, usage, now: input.now });
   events.push(...r.events);
   // поле nervous видит только психолог-профайлер, если он есть в партии
-  const profiler = r.game.players.find((p) => p.seat === 'profiler' && p.status === 'active');
+  const profiler = r.game.players.find((p) => (p.seat === 'profiler' || !!p.seats?.includes('profiler')) && p.status === 'active');
   if (profiler && nervous) events.push({ type: 'private', userId: profiler.userId, key: 'nervous', data: { charId: input.charId, note: nervous } });
   return { game: r.game, events, reply: { source, messages: [answer], facts, nervous: nervous || undefined, attempts, problems } };
 }

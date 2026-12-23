@@ -255,7 +255,9 @@ export class Bot {
     const chatId = String(m.chat.id);
     const existing = await this.d.store.findByChat(chatId);
     if (existing) return void (await this.send(chatId, 'В этом чате уже есть открытое дело.'));
-    const [first, second] = arg.split(/\s+/).filter(Boolean);
+    const words = arg.split(/\s+/).filter(Boolean);
+    const solo = words.some((w) => w.toLowerCase() === 'solo');
+    const [first, second] = words.filter((w) => w.toLowerCase() !== 'solo');
     let dayMs: number | undefined;
     let caseId = this.d.defaultCaseId;
     if (first === 'fast') {
@@ -270,7 +272,7 @@ export class Bot {
     const b = (await loadCaseFromKv(this.d.kv, caseId, this.d.now()))!;
     const now = this.d.now();
     const id = `g${now.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
-    const r = E.createGame(b, { id, chatId, ownerId: String(m.from!.id), seed: `${id}:${Math.random()}`, now, dayMs });
+    const r = E.createGame(b, { id, chatId, ownerId: String(m.from!.id), seed: `${id}:${Math.random()}`, now, dayMs, solo });
     // caseId партии — ключ сценария в Redis (не meta.id), по нему бот загружает дело
     r.game.caseId = caseId;
     await this.d.store.put(r.game, null);
@@ -281,7 +283,9 @@ export class Bot {
       WARNING,
       notes ? `В деле: ${notes}` : '',
       '',
-      'Вступить — кнопкой ниже: бот откроет личку. Когда соберётся 4–6 человек, открывший дело пишет /begin.',
+      solo
+        ? 'Одиночное дело: вы получите материалы всех ролей, крота нет. Вступите кнопкой ниже, затем напишите здесь /begin.'
+        : 'Вступить — кнопкой ниже: бот откроет личку. Когда соберётся 4–6 человек, открывший дело пишет /begin.',
       dayMs ? `Ускоренный режим: игровой день = ${dayMs / 60_000} минут.` : '',
     ]
       .filter((x) => x !== '')
@@ -337,7 +341,7 @@ export class Bot {
     const x = await this.myGame(from);
     if (!x) return;
     const p = x.g.players.find((q) => q.userId === String(from.id));
-    const mine = x.g.deliveries.filter((d) => d.to === 'group' || d.to === p?.seat).slice(-40);
+    const mine = x.g.deliveries.filter((d) => d.to === 'group' || (!!p && E.hasSeat(p, d.to))).slice(-40);
     if (!mine.length) return void (await this.send(from.id, 'Папка пуста.'));
     const kb = rows(
       mine.map((d) => btn(`${d.item} · д${d.day}${d.version === 'fragment' ? ' · фрагм.' : ''} · ${this.itemTitle(x.b, d.item)}`, `o:${d.id}`)),
@@ -379,11 +383,12 @@ export class Bot {
     const g = r.game;
     const d = g.deliveries.find((x) => x.id === did)!;
     const p = g.players.find((q) => q.userId === uid);
-    if (!forward && d.to !== 'group' && d.to !== p?.seat) return;
+    const own = !!p && d.to !== 'group' && E.hasSeat(p, d.to);
+    if (!forward && d.to !== 'group' && !own) return;
     const b = await this.bundle(g);
     const text = this.renderDelivery(b, d);
     if (forward) await this.send(g.chatId, `Оригинал от ${p?.name ?? 'игрока'}:\n\n${text}`);
-    else await this.send(from.id, text, d.to === p?.seat ? [[btn('Переслать оригинал в группу', `f:${d.id}`)]] : undefined);
+    else await this.send(from.id, text, own ? [[btn('Переслать оригинал в группу', `f:${d.id}`)]] : undefined);
   }
 
   // ───────────── запросы ─────────────
@@ -392,8 +397,8 @@ export class Bot {
     if (!x) return;
     const p = x.g.players.find((q) => q.userId === String(from.id));
     if (!p?.seat) return void (await this.send(from.id, 'У вас нет роли.'));
-    const list = E.availableRequests(x.g, x.b, p.seat);
-    if (p.seat !== 'investigator' && E.isInvestigator(x.g, p.userId, this.d.now())) list.push(...E.availableRequests(x.g, x.b, 'investigator'));
+    const list = E.seatsOfPlayer(p).flatMap((s) => E.availableRequests(x.g, x.b, s));
+    if (!E.hasSeat(p, 'investigator') && E.isInvestigator(x.g, p.userId, this.d.now())) list.push(...E.availableRequests(x.g, x.b, 'investigator'));
     if (!list.length) return void (await this.send(from.id, `Доступных запросов нет. Жетонов: ${x.g.tokens}.`));
     await this.send(
       from.id,
@@ -921,6 +926,17 @@ export class Bot {
     switch (e.key) {
       case 'role': {
         const seat = data.seat as keyof typeof SEAT_NAME;
+        if (data.solo) {
+          const all = (data.seats as (keyof typeof SEAT_NAME)[]) ?? [seat];
+          return {
+            text: [
+              'Вы ведёте дело один и держите все роли:',
+              ...all.map((s) => `• ${SEAT_NAME[s]}: ${SEAT_ABOUT[s]}`),
+              'Крота нет: все материалы подлинные, но свидетели могут лгать.',
+              'Материалы приходят сюда. Папка: /folder. Запросы всех ролей: /request. Правила: /rules.',
+            ].join('\n'),
+          };
+        }
         return {
           text: [
             `Ваша роль: ${SEAT_NAME[seat]}.`,

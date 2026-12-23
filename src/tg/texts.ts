@@ -56,7 +56,7 @@ const ERRORS: Record<string, string> = {
   already_joined: 'Вы уже в партии.',
   full: 'Мест больше нет.',
   owner_only: 'Это может сделать только тот, кто открыл дело.',
-  bad_player_count: 'Для начала нужно 4–6 участников.',
+  bad_player_count: 'Для начала нужно 4–6 участников (в одиночном деле — ровно один).',
   investigator_only: 'Это действие следователя.',
   player_not_missing: 'Игрок отсутствует меньше двух суток.',
   no_delivery: 'Материал не найден.',

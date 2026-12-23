@@ -69,11 +69,23 @@ function touch(g: Game, userId: string | null, now: number): void {
 function requireRunning(g: Game): void {
   if (g.status !== 'running' && g.status !== 'accusation') throw new GameError('not_running');
 }
+/** Сколько игроков считать для раскладки материалов: в одиночном режиме — как при 4. */
+function layoutPlayers(g: Game): number {
+  return g.solo ? SOLO_LAYOUT : g.players.filter((p) => p.seat).length;
+}
+export const SOLO_LAYOUT = 4;
 export function seatsOf(g: Game, b: CaseBundle): Seat[] {
-  return seatsFor(g.players.filter((p) => p.seat).length, b.pub);
+  return seatsFor(layoutPlayers(g), b.pub);
+}
+/** Держит ли игрок место (в одиночном режиме — все места). */
+export function hasSeat(p: Player, seat: Seat | 'group'): boolean {
+  return p.seat === seat || !!p.seats?.includes(seat as Seat);
+}
+export function seatsOfPlayer(p: Player): Seat[] {
+  return p.seats ?? (p.seat ? [p.seat] : []);
 }
 export function holder(g: Game, seat: Seat): Player | undefined {
-  return g.players.find((p) => p.seat === seat && p.status === 'active');
+  return g.players.find((p) => hasSeat(p, seat) && p.status === 'active');
 }
 
 /** Кто сейчас действует за следователя: он сам или, если пропал больше суток, последний заходивший. */
@@ -110,10 +122,13 @@ export interface CreateInput {
   now: number;
   /** длина дня: по умолчанию сутки; для тестовой партии за вечер — например 30 минут */
   dayMs?: number;
+  /** одиночный режим */
+  solo?: boolean;
 }
 
 export function createGame(b: CaseBundle, input: CreateInput): Result {
   const g: Game = {
+    ...(input.solo ? { solo: true } : {}),
     v: 1,
     id: input.id,
     chatId: input.chatId,
@@ -159,7 +174,7 @@ export function joinGame(g0: Game, b: CaseBundle, input: { userId: string; name:
   const g = clone(g0);
   if (g.status !== 'lobby') throw new GameError('already_started');
   if (g.players.some((p) => p.userId === input.userId)) throw new GameError('already_joined');
-  const max = Math.max(...b.pub.meta.players);
+  const max = g.solo ? 1 : Math.max(...b.pub.meta.players);
   if (g.players.length >= max) throw new GameError('full');
   g.players.push({ userId: input.userId, name: input.name, seat: null, status: 'active', consentAt: input.now, lastSeenAt: input.now });
   touch(g, input.userId, input.now);
@@ -172,15 +187,23 @@ export function beginGame(g0: Game, b: CaseBundle, input: { userId: string; now:
   if (g.status !== 'lobby') throw new GameError('already_started');
   if (input.userId !== g.ownerId) throw new GameError('owner_only');
   const n = g.players.length;
-  if (!b.pub.meta.players.includes(n)) throw new GameError('bad_player_count', `игроков ${n}, сценарий рассчитан на ${b.pub.meta.players.join('/')}`);
-  const seats = seatsFor(n, b.pub);
-  const order = shuffle(g.players.map((p) => p.userId), rng(g.seed + ':roles'));
-  order.forEach((uid, i) => {
-    player(g, uid).seat = seats[i];
-  });
-  const r = rng(g.seed + ':mole');
-  const hasMole = r() < b.pub.meta.mole_probability;
-  g.moleUserId = hasMole ? order[Math.floor(r() * n)] : null;
+  if (g.solo) {
+    if (n !== 1) throw new GameError('bad_player_count', `игроков ${n}, одиночное дело ведёт один человек`);
+    const p = g.players[0];
+    p.seats = seatsFor(SOLO_LAYOUT, b.pub);
+    p.seat = 'investigator';
+    g.moleUserId = null;
+  } else {
+    if (!b.pub.meta.players.includes(n)) throw new GameError('bad_player_count', `игроков ${n}, сценарий рассчитан на ${b.pub.meta.players.join('/')}`);
+    const seats = seatsFor(n, b.pub);
+    const order = shuffle(g.players.map((p) => p.userId), rng(g.seed + ':roles'));
+    order.forEach((uid, i) => {
+      player(g, uid).seat = seats[i];
+    });
+    const r = rng(g.seed + ':mole');
+    const hasMole = r() < b.pub.meta.mole_probability;
+    g.moleUserId = hasMole ? order[Math.floor(r() * n)] : null;
+  }
   g.status = 'running';
   g.startAt = input.now;
   g.day = 1;
@@ -189,7 +212,7 @@ export function beginGame(g0: Game, b: CaseBundle, input: { userId: string; now:
   touch(g, input.userId, input.now);
   const events: GameEvent[] = [];
   for (const p of g.players) {
-    events.push({ type: 'private', userId: p.userId, key: 'role', data: { seat: p.seat, moleProbability: b.pub.meta.mole_probability } });
+    events.push({ type: 'private', userId: p.userId, key: 'role', data: { seat: p.seat, seats: p.seats, solo: !!g.solo, moleProbability: b.pub.meta.mole_probability } });
   }
   if (g.moleUserId) {
     const mp = player(g, g.moleUserId);
@@ -288,7 +311,7 @@ function startDay(g: Game, b: CaseBundle, at: number, events: GameEvent[]): void
     pushDelivery(g, b, { ...rest, day: d }, at, events, true);
   }
   // 2. плановая выдача
-  const n = g.players.filter((p) => p.seat).length;
+  const n = layoutPlayers(g);
   const shifted = new Set(b.pub.mole.delay_shifts_release ? g.mole.delayed.map((x) => x.requestId) : []);
   for (const e of b.pub.evidence) {
     if (g.destroyed.includes(e.id)) continue;
@@ -307,7 +330,9 @@ function startDay(g: Game, b: CaseBundle, at: number, events: GameEvent[]): void
   }
 }
 
-function alreadyHas(g: Game, item: string, to: Target): boolean {
+function alreadyHas(g: Game, item: string, to: Target, version?: Delivery['version']): boolean {
+  // одиночное дело: все места у одного игрока, второй экземпляр нужен, только если раньше был отрывок
+  if (g.solo) return g.deliveries.some((x) => x.item === item && (x.version === 'full' || version !== 'full'));
   return g.deliveries.some((x) => x.item === item && (x.to === 'group' || x.to === to));
 }
 
@@ -320,7 +345,7 @@ function deliverEvidence(
   at: number,
   events: GameEvent[],
 ): void {
-  if (alreadyHas(g, e.id, r.to)) return;
+  if (alreadyHas(g, e.id, r.to, r.version)) return;
   const { variant, vars } = dynamicFor(g, b, e, extra.order);
   pushDelivery(
     g,
@@ -367,7 +392,7 @@ function pushDelivery(
       return null;
     }
   }
-  if (!force && alreadyHas(g, d.item, to)) return null;
+  if (!force && alreadyHas(g, d.item, to, d.version)) return null;
   const del: Delivery = { ...d, id: nextId(g, 'D'), to, at, openedBy: [], forwarded: false };
   g.deliveries.push(del);
   if (!g.found.includes(d.item)) g.found.push(d.item);
@@ -440,7 +465,7 @@ export function forwardOriginal(g0: Game, input: { userId: string; deliveryId: s
   const p = activePlayer(g, input.userId);
   const d = g.deliveries.find((x) => x.id === input.deliveryId);
   if (!d) throw new GameError('no_delivery');
-  if (d.to !== p.seat && !(d.to === 'investigator' && d.via === 'copy' && p.seat === 'investigator')) throw new GameError('not_your_material');
+  if (!hasSeat(p, d.to) && !(d.to === 'investigator' && d.via === 'copy' && p.seat === 'investigator')) throw new GameError('not_your_material');
   d.forwarded = true;
   touch(g, input.userId, input.now);
   return { game: g, events: [{ type: 'group', key: 'forwarded', data: { deliveryId: d.id, item: d.item, by: p.name } }] };
@@ -452,7 +477,7 @@ export function archiveCopy(g0: Game, b: CaseBundle, input: { userId: string; ta
   requireRunning(g);
   requireInvestigator(g, input.userId, input.now);
   const t = player(g, input.targetUserId);
-  const stale = g.deliveries.filter((d) => d.to === t.seat && !d.openedBy.includes(t.userId) && input.now - d.at >= g.dayMs);
+  const stale = g.deliveries.filter((d) => d.to !== 'group' && hasSeat(t, d.to) && !d.openedBy.includes(t.userId) && input.now - d.at >= g.dayMs);
   if (!stale.length) throw new GameError('nothing_to_copy');
   if (g.tokens < 1) throw new GameError('no_tokens');
   g.tokens -= 1;
@@ -505,7 +530,7 @@ export function orderRequest(g0: Game, b: CaseBundle, input: OrderInput): Result
   const seats = seatsOf(g, b);
   const reqSeat = seatForRequest(req, seats);
   const actingInvestigator = reqSeat === 'investigator' && isInvestigator(g, p.userId, input.now);
-  if (!reqSeat || (reqSeat !== p.seat && !actingInvestigator)) throw new GameError('not_your_request');
+  if (!reqSeat || (!hasSeat(p, reqSeat) && !actingInvestigator)) throw new GameError('not_your_request');
   if (!conditionMet(g, req)) throw new GameError('request_locked');
   const isAuth = req.gives === 'auth_verdict';
   // выбор
@@ -527,9 +552,9 @@ export function orderRequest(g0: Game, b: CaseBundle, input: OrderInput): Result
   if (req.special && !isAuth) {
     if (g.specials.usedOnce.includes(req.id)) throw new GameError('special_used');
     freeKind = 'once';
-  } else if (req.kind === 'expertise' && seatCovers(g, b, p.seat!, 'forensic') && (g.specials.lastFreeExpertiseDay === undefined || g.day - g.specials.lastFreeExpertiseDay >= 2)) {
+  } else if (req.kind === 'expertise' && seatsOfPlayer(p).some((s) => seatCovers(g, b, s, 'forensic')) && (g.specials.lastFreeExpertiseDay === undefined || g.day - g.specials.lastFreeExpertiseDay >= 2)) {
     freeKind = 'expertise';
-  } else if (req.kind === 'document' && seatCovers(g, b, p.seat!, 'analyst') && g.specials.lastFreeDocDay !== g.day) {
+  } else if (req.kind === 'document' && seatsOfPlayer(p).some((s) => seatCovers(g, b, s, 'analyst')) && g.specials.lastFreeDocDay !== g.day) {
     freeKind = 'doc';
   }
   if (freeKind) cost = 0;
@@ -616,7 +641,7 @@ function fulfill(g: Game, b: CaseBundle, o: Order, at: number, events: GameEvent
     for (const u of to) events.push({ type: 'private', userId: u, key: 'verdict', text: verdict.text, data: { docId, note: verdict.note, orderId: o.id } });
     return;
   }
-  const n = g.players.filter((p) => p.seat).length;
+  const n = layoutPlayers(g);
   let ids = evidenceGivenBy(req);
   if (Array.isArray(req.options)) ids = req.options.filter((x) => x.target === o.option).map((x) => x.gives);
   for (const id of ids) {
@@ -1053,8 +1078,8 @@ export function submitGroupAccusation(g0: Game, b: CaseBundle, input: { userId: 
   g.group.accusation = { answers: input.answers, key: input.key, at: input.now };
   g.group.attempts += 1;
   const events: GameEvent[] = [];
-  if (g.group.attempts >= 2) {
-    // вторая редакция идёт без голосования: переделать можно один раз
+  if (g.group.attempts >= 2 || g.solo) {
+    // одиночное дело и вторая редакция идёт без голосования: переделать можно один раз
     finalize(g, b, events);
   } else {
     g.group.poll = { yes: [], no: [] };
