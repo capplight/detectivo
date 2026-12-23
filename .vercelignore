@@ -1,0 +1,14 @@
+# Деплой идёт готовой сборкой (npm run build, затем vercel deploy --prebuilt).
+# Этот файл — страховка на случай обычного `vercel deploy`: без него Vercel раздал бы файлы из корня как статику.
+/сценарий
+/исследование
+/fixtures
+/test
+/scripts
+/src
+/server
+/node_modules
+.env*
+*.md
+*.yaml
+*.yml
