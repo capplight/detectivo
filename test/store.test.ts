@@ -5,6 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MemoryStore, FileStore, update, VersionConflictError, type GameStore } from '../src/store/store.ts';
 import { tick } from '../src/game/engine.ts';
+import { RedisStore } from '../src/store/redis.ts';
+import { MemoryKv } from '../src/store/kv.ts';
+import { uploadCase, loadCaseFromKv, docText, clearCaseCache } from '../src/case/remote.ts';
+import { SAMPLE_DIR } from './helpers.ts';
 import { sample, startTable, at } from './helpers.ts';
 
 const b = sample();
@@ -60,4 +64,25 @@ test('update повторяет при параллельной записи', a
     return { game: g };
   });
   assert.equal(calls, 2);
+});
+
+test('хранилище в Redis (через память): сравнение версии, индекс чата, активные', async () => {
+  const kv = new MemoryKv();
+  const store = new RedisStore(kv);
+  await contract(store);
+  await store.remove('g1');
+  assert.equal(await store.get('g1'), null);
+});
+
+test('сценарий в Redis: разгадка отдельным ключом, документы без заметок автора', async () => {
+  const kv = new MemoryKv();
+  const r = await uploadCase(kv, SAMPLE_DIR, 'sample');
+  assert.equal(r.docs, 20);
+  assert.ok(kv.data.has('case:sample:secret'));
+  assert.ok(!(kv.data.get('case:sample:pub') ?? '').includes('true_links'));
+  clearCaseCache();
+  const b = (await loadCaseFromKv(kv, 'sample'))!;
+  assert.equal(b.secret.solution.who, 'P2');
+  assert.match(docText(b, 'docs/E01.md') ?? '', /Сообщение о происшествии/);
+  assert.equal(await loadCaseFromKv(kv, 'нет'), null);
 });

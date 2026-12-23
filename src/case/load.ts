@@ -41,6 +41,8 @@ export interface CaseBundle {
   index: CaseIndex;
   /** папка сценария, относительно неё лежат файлы документов и картинок */
   baseDir: string;
+  /** документы, загруженные не с диска (из Redis): путь -> текст */
+  docs?: Map<string, string>;
 }
 
 function formatIssues(file: string, error: z.ZodError): string[] {
