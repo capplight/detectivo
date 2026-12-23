@@ -47,6 +47,8 @@ export interface Recipient {
   on_request?: string;
   option?: string;
   part?: string;
+  /** отдельный файл фрагмента (release[].file) */
+  file?: string;
 }
 
 function onlyPlayersOk(r: Release, players: number): boolean {
@@ -74,6 +76,7 @@ export function recipientsOf(ev: Evidence, players: number, pub: PublicCase): Re
         to: l.to,
         version: l.version,
         part: l.version === 'fragment' ? fragPart : undefined,
+        file: l.version === 'fragment' ? rel.find((r) => r.version === 'fragment')?.file : undefined,
       } as Release);
     }
   }
@@ -84,7 +87,7 @@ export function recipientsOf(ev: Evidence, players: number, pub: PublicCase): Re
     const key = `${to}|${r.day ?? ''}|${r.on_request ?? ''}|${r.option ?? ''}`;
     const prev = out.get(key);
     if (prev && prev.version === 'full') continue;
-    out.set(key, { to, version: r.version, day: r.day, on_request: r.on_request, option: r.option, part: r.part });
+    out.set(key, { to, version: r.version, day: r.day, on_request: r.on_request, option: r.option, part: r.part, file: r.file });
   }
   return [...out.values()];
 }

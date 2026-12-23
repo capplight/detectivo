@@ -143,7 +143,7 @@ evidence:
     text: "Смерть наступила вечером 10.09, точнее после исследования."
     release:
       - {day: 1, to: forensic_med, version: full}
-      - {day: 1, to: investigator, version: fragment, part: "вывод"}
+      - {day: 1, to: investigator, version: fragment, part: "вывод", file: docs/E03_fragment.md}
   - id: E04
     title: "Список людей на станции"
     kind: документ

@@ -61,6 +61,9 @@ function fullRun(n: number, mole: boolean): Table {
   // день 1: каждому месту что-то пришло
   for (const s of seatsFor(n, b.pub)) assert.ok(g().deliveries.some((d) => d.day === 1 && (d.to === s || d.to === 'group')), `день 1: ${s}`);
   assert.ok(deliveredTo(g(), 'E01').includes('group'));
+  // у фрагмента свой файл
+  assert.equal(g().deliveries.find((d) => d.item === 'E03' && d.to === 'investigator')?.file, 'docs/E03_fragment.md');
+  assert.equal(g().deliveries.find((d) => d.item === 'E02' && d.to === 'investigator')?.file, undefined);
 
   // день 2: экспертиза следов (ответ завтра) и сравнение образцов (не раньше 5-го)
   goto(t, b, 2);

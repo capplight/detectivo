@@ -330,6 +330,7 @@ function deliverEvidence(
       to: r.to,
       version: r.version,
       part: r.part,
+      file: r.version === 'fragment' ? r.file : undefined,
       day: g.day,
       via: extra.via,
       requestId: extra.order?.requestId,

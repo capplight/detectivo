@@ -295,6 +295,13 @@ function c7(b: CaseBundle): CheckResult {
   return { code: 'C7', title: 'Каждый день 1–6 каждая роль получает материал', status: bad.length ? 'fail' : 'ok', summary: details.join(' '), details: bad };
 }
 
+/** Фрагменты выдачи и их файлы (release[].file у version: fragment). Указанный, но отсутствующий файл — ошибка. */
+export function fragmentFiles(b: CaseBundle): { evidence: string; to: string; file?: string }[] {
+  const out: { evidence: string; to: string; file?: string }[] = [];
+  for (const e of b.pub.evidence) for (const r of e.release) if (r.version === 'fragment') out.push({ evidence: e.id, to: r.to, file: r.file });
+  return out;
+}
+
 function c8(b: CaseBundle, opts: CheckOptions): CheckResult {
   const bad: string[] = [];
   const has = (f: string) => existsSync(join(b.baseDir, f));
@@ -309,15 +316,17 @@ function c8(b: CaseBundle, opts: CheckOptions): CheckResult {
   for (const e of b.pub.evidence) {
     if (e.file && !/\.(md|txt|pdf)$/i.test(e.file)) images.push([e.id, e.file]);
     for (const i of e.images ?? []) images.push([e.id, i]);
-    for (const r of e.release) if (r.file) images.push([e.id, r.file]);
   }
   for (const c of b.pub.characters) if (c.photo) images.push([c.id, c.photo]);
   for (const r of b.secret.reveal) if (r.image) images.push([`reveal${r.part}`, r.image]);
   for (const f of b.pub.mole.fakes) if (f.file && !/\.(md|txt|pdf)$/i.test(f.file)) images.push([f.id, f.file]);
   const missingImg = images.filter(([, f]) => !has(f));
-  const summary = `документов ${docs.length} (нет ${docsMissing}), картинок ${images.length} (нет ${missingImg.length})`;
+  const frags = fragmentFiles(b);
+  const fragMissing = frags.filter((f) => !f.file || !has(f.file)).length;
+  for (const f of frags) if (f.file && !has(f.file)) bad.push(`${f.evidence}→${f.to}: нет файла фрагмента`);
+  const summary = `документов ${docs.length} (нет ${docsMissing}), картинок ${images.length} (нет ${missingImg.length}), фрагментов ${frags.length} (без файла ${fragMissing})`;
   if (opts.checkImages) for (const [id] of missingImg) bad.push(`${id}: нет картинки`);
-  const status: CheckStatus = bad.length ? 'fail' : !opts.checkImages && missingImg.length ? 'warn' : 'ok';
+  const status: CheckStatus = bad.length ? 'fail' : (!opts.checkImages && missingImg.length) || fragMissing ? 'warn' : 'ok';
   return { code: 'C8', title: 'content_notes и файлы на месте', status, summary, details: bad };
 }
 

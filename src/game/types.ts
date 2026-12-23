@@ -26,6 +26,8 @@ export interface Delivery {
   to: Target;
   version: 'full' | 'fragment';
   part?: string;
+  /** файл фрагмента; для полной версии берётся evidence.file */
+  file?: string;
   day: number;
   at: number;
   via: 'plan' | 'request' | 'mole' | 'archive' | 'copy';
